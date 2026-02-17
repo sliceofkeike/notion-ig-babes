@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IG Feed Widget</title>
+    <style>
+        :root {
+            --bg-gray: #E8E6E3;
+            --notion-text: #37352f;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            background: transparent;
+        }
+
+        /* Initial Post Button */
+        #post-btn {
+            background-color: var(--bg-gray);
+            border: none;
+            padding: 12px 30px;
+            border-radius: 50px;
+            cursor: pointer;
+            font-size: 1.1rem;
+            color: var(--notion-text);
+            transition: transform 0.2s;
+        }
+
+        /* Selection Grid */
+        .number-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            text-align: center;
+        }
+
+        .num-btn {
+            background: white;
+            border: 2px solid #ddd;
+            font-weight: bold;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: 10px;
+            font-size: 1.1rem;
+        }
+
+        /* The Main Feed Container */
+        .feed-frame {
+            position: relative;
+            width: 90vw;
+            max-width: 400px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: aspect-ratio 0.3s ease;
+        }
+
+        /* Aspect Ratios */
+        .ratio-square { aspect-ratio: 1 / 1; }
+        .ratio-landscape { aspect-ratio: 16 / 9; }
+        .ratio-portrait { aspect-ratio: 4 / 5; }
+
+        .slide {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: none;
+        }
+
+        .slide.active { display: block; }
+
+        /* Upload Button UI */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            z-index: 5;
+        }
+
+        .upload-trigger {
+            background: white;
+            color: black;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        /* Navigation */
+        .nav-arrow {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255,255,255,0.8);
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-weight: bold;
+            z-index: 10;
+        }
+        .prev { left: 10px; }
+        .next { right: 10px; }
+
+        /* Three Dots Menu */
+        .menu-dots {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            color: white;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.3s;
+            font-size: 24px;
+            z-index: 15;
+            text-shadow: 0 0 5px rgba(0,0,0,0.5);
+        }
+        .feed-frame:hover .menu-dots { opacity: 1; }
+
+        /* Formatting Menu */
+        .format-menu {
+            position: absolute;
+            bottom: 45px;
+            right: 15px;
+            background: white;
+            border-radius: 8px;
+            padding: 5px;
+            display: none;
+            flex-direction: column;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 20;
+        }
+        .format-menu button {
+            border: none;
+            background: none;
+            padding: 8px 15px;
+            text-align: left;
+            cursor: pointer;
+            width: 100%;
+        }
+        .format-menu button:hover { background: #f0f0f0; }
+
+        /* Custom Input Box */
+        #link-box {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            display: none;
+            z-index: 100;
+            width: 80%;
+        }
+        #link-box input {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <button id="post-btn">₊˚⊹ 𝒑𝒐𝒔𝒕 𝒕𝒐 𝒚𝒐𝒖𝒓 𝒇𝒆𝒆𝒅 ʚɞ♡︎ ˚</button>
+
+    <div id="step-2" class="hidden">
+        <p style="font-weight:bold">How many slides?</p>
+        <div class="number-grid" id="grid"></div>
+    </div>
+
+    <div id="feed-container" class="feed-frame ratio-square hidden">
+        <div id="slides-wrapper" style="width:100%; height:100%;"></div>
+        
+        <div id="upload-overlay" class="overlay">
+            <button class="upload-trigger" onclick="openInput()">𝒖𝒑𝒍𝒐𝒂𝒅 𝒊𝒎𝒂𝒈𝒆 𝒍𝒊𝒏𝒌 ૮꒰ •͈ ·̭ •͈ ꒱ა</button>
+        </div>
+
+        <button class="nav-arrow prev" onclick="changeSlide(-1)">❮</button>
+        <button class="nav-arrow next" onclick="changeSlide(1)">❯</button>
+
+        <div class="menu-dots" onclick="toggleFormatMenu()">⋮</div>
+        <div id="format-menu" class="format-menu">
+            <button onclick="setRatio('square')">Square (1:1)</button>
+            <button onclick="setRatio('landscape')">Landscape (16:9)</button>
+            <button onclick="setRatio('portrait')">Portrait (4:5)</button>
+        </div>
+    </div>
+
+    <div id="link-box">
+        <p style="margin:0; font-weight:bold">Paste Link & Press Enter</p>
+        <input type="text" id="url-input" placeholder="https://...">
+    </div>
+
+    <script>
+        let images = [];
+        let currentIndex = 0;
+        const placeholder = "https://i.pinimg.com/736x/a3/77/6d/a3776de68e632eef38e28d8a33d17e70.jpg";
+
+        // Step 1 -> 2
+        document.getElementById('post-btn').onclick = () => {
+            document.getElementById('post-btn').classList.add('hidden');
+            document.getElementById('step-2').classList.remove('hidden');
+        };
+
+        // Initialize 1-10
+        const grid = document.getElementById('grid');
+        for(let i=1; i<=10; i++) {
+            let b = document.createElement('button');
+            b.innerText = i;
+            b.className = 'num-btn';
+            b.onclick = () => startFeed(i);
+            grid.appendChild(b);
+        }
+
+        function startFeed(n) {
+            images = new Array(n).fill(placeholder);
+            document.getElementById('step-2').classList.add('hidden');
+            document.getElementById('feed-container').classList.remove('hidden');
+            render();
+        }
+
+        function render() {
+            const wrapper = document.getElementById('slides-wrapper');
+            wrapper.innerHTML = '';
+            images.forEach((src, idx) => {
+                let img = document.createElement('img');
+                img.src = src;
+                img.className = `slide ${idx === currentIndex ? 'active' : ''}`;
+                wrapper.appendChild(img);
+            });
+            document.getElementById('upload-overlay').style.display = (images[currentIndex] === placeholder) ? 'flex' : 'none';
+        }
+
+        function changeSlide(n) {
+            currentIndex = (currentIndex + n + images.length) % images.length;
+            render();
+        }
+
+        function openInput() {
+            document.getElementById('link-box').style.display = 'block';
+            document.getElementById('url-input').focus();
+        }
+
+        document.getElementById('url-input').addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') {
+                images[currentIndex] = e.target.value;
+                e.target.value = '';
+                document.getElementById('link-box').style.display = 'none';
+                render();
+            }
+        });
+
+        function toggleFormatMenu() {
+            const m = document.getElementById('format-menu');
+            m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+        }
+
+        function setRatio(type) {
+            const frame = document.getElementById('feed-container');
+            frame.className = `feed-frame ratio-${type}`;
+            document.getElementById('format-menu').style.display = 'none';
+        }
+
+        // Mobile Swipe
+        let startX = 0;
+        document.getElementById('feed-container').addEventListener('touchstart', e => startX = e.touches[0].clientX);
+        document.getElementById('feed-container').addEventListener('touchend', e => {
+            let diff = startX - e.changedTouches[0].clientX;
+            if(Math.abs(diff) > 50) changeSlide(diff > 0 ? 1 : -1);
+        });
+    </script>
+</body>
+</html>
